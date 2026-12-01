@@ -22,7 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showAll = false;
   static const _gold = AppColors.gold;
   static const _line = Color(0x44D2AD6D);
-  static const _hero = 'assets/images/backgrounds/barbershop_hero.png';
+  static const _hero = 'assets/images/gallery/haircut_12.png';
 
   @override
   void dispose() {
@@ -61,8 +61,8 @@ class _HomeScreenState extends State<HomeScreen> {
       const Icon(Icons.arrow_forward, size: 16),
     ]);
     return outline
-      ? OutlinedButton(onPressed: action, style: OutlinedButton.styleFrom(foregroundColor: _gold, side: const BorderSide(color: _gold), shape: shape, padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16)), child: child)
-      : ElevatedButton(onPressed: action, style: ElevatedButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black, shape: shape, padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16)), child: child);
+      ? OutlinedButton(onPressed: action, style: OutlinedButton.styleFrom(foregroundColor: _gold, side: const BorderSide(color: _gold), shape: shape, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13)), child: child)
+      : ElevatedButton(onPressed: action, style: ElevatedButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black, shape: shape, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13)), child: child);
   }
 
   Widget _heading(String eyebrow, String title, String description) => Column(
@@ -110,35 +110,60 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _banner(bool mobile) => Stack(children: [
-    Positioned.fill(child: _photo(_hero, alignment: Alignment.centerRight)),
-    Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-      begin: mobile ? Alignment.bottomCenter : Alignment.centerLeft,
-      end: mobile ? Alignment.topCenter : Alignment.centerRight,
-      colors: const [Color(0xF5090909), Color(0xD0090909), Color(0x40090909)],
-      stops: const [0, .46, 1],
-    )))),
-    Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1200), child: Padding(
-      padding: EdgeInsets.fromLTRB(mobile ? 22 : 38, mobile ? 145 : 90, mobile ? 22 : 38, mobile ? 30 : 90),
-      child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 610), child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          const Text('FB BARBERSHOP  /  VOTRE BARBIER', style: TextStyle(color: _gold, fontWeight: FontWeight.w700, letterSpacing: 2, fontSize: 12)),
+  Widget _banner(bool mobile) {
+    // The old hero asset is a collage with lettering. Use a single
+    // existing haircut photo instead, and keep copy outside the image.
+    final photo = ClipRect(
+      child: Stack(fit: StackFit.expand, children: [
+        _photo(_hero, alignment: Alignment.center),
+        const DecoratedBox(decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Color(0x00090909), Color(0x40090909), Color(0xE6090909)],
+            stops: [0, .65, 1]),
+        )),
+      ]),
+    );
+    final copy = Padding(
+      padding: EdgeInsets.fromLTRB(mobile ? 22 : 42, mobile ? 24 : 50, mobile ? 22 : 35, mobile ? 30 : 50),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('FB BARBERSHOP  /  VOTRE BARBIER', style: TextStyle(color: _gold, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontSize: 11)),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (_, c) => Text.rich(
+            const TextSpan(children: [TextSpan(text: 'Votre style.\n'), TextSpan(text: 'Notre précision.', style: TextStyle(color: _gold))]),
+            style: TextStyle(fontFamily: 'Georgia', fontSize: mobile ? (c.maxWidth < 320 ? 32 : 38) : (c.maxWidth < 450 ? 48 : 62), fontWeight: FontWeight.w800, height: 1.08),
+          )),
+          const SizedBox(height: 14),
+          const Text('Coupes modernes, barbes soignées et finitions personnalisées. Prenez un moment pour vous.',
+            style: TextStyle(color: Color(0xFFE8E2D8), fontSize: 16, height: 1.5)),
           const SizedBox(height: 20),
-          Text.rich(TextSpan(children: const [TextSpan(text: 'Votre style.\n'), TextSpan(text: 'Notre précision.', style: TextStyle(color: _gold))]),
-            style: TextStyle(fontFamily: 'Georgia', fontSize: mobile ? 42 : 70, fontWeight: FontWeight.w800, height: 1.04)),
-          const SizedBox(height: 20),
-          const Text('Coupes modernes, barbes soignées et finitions personnalisées. Prenez un moment pour vous.', style: TextStyle(color: Color(0xFFE8E2D8), fontSize: 17, height: 1.5)),
-          const SizedBox(height: 24),
           Wrap(spacing: 12, runSpacing: 10, children: [
             _cta('Prendre rendez-vous', _book),
-            OutlinedButton(onPressed: () => _jump(_services), style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: _line), padding: const EdgeInsets.all(16)), child: const Text('Voir les tarifs')),
+            OutlinedButton(onPressed: () => _jump(_services),
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: _line), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
+              child: const Text('Voir les tarifs')),
           ]),
-          const SizedBox(height: 24),
-          const Text('STYLE   •   PRÉCISION   •   CONFIANCE', style: TextStyle(color: _gold, fontSize: 11, letterSpacing: 1.5)),
+          const SizedBox(height: 18),
+          const Text('STYLE   •   PRÉCISION   •   CONFIANCE', style: TextStyle(color: _gold, fontSize: 10, letterSpacing: 1.1)),
         ],
-      ))),
-    ))),
-  ]);
+      ),
+    );
+    return ColoredBox(
+      color: const Color(0xFF101010),
+      child: mobile
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            LayoutBuilder(builder: (_, c) => SizedBox(height: (c.maxWidth * .64).clamp(170.0, 290.0).toDouble(), child: photo)),
+            copy,
+          ])
+        : Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1240),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(flex: 11, child: copy),
+              Expanded(flex: 10, child: SizedBox(height: 460, child: photo)),
+            ]))),
+    );
+  }
 
   Widget _promotion() => _section(
     Container(
@@ -243,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ]))),
       ])),
       bottomNavigationBar: mobile ? SafeArea(child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         decoration: const BoxDecoration(color: AppColors.background, border: Border(top: BorderSide(color: _line))),
         child: _cta('Prendre rendez-vous', _book),
       )) : null,
