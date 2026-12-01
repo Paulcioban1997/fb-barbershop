@@ -1,341 +1,252 @@
 import 'package:flutter/material.dart';
-
 import '../config/app_colors.dart';
+import '../config/app_constants.dart';
 import '../data/haircut_data.dart';
 import '../data/services_data.dart';
 import '../models/haircut_style.dart';
 import '../widgets/custom_footer.dart';
-import '../widgets/custom_navbar.dart';
-import '../widgets/haircut_card.dart';
-import '../widgets/hero_section.dart';
-import '../widgets/section_title.dart';
-import '../widgets/service_card.dart';
 import 'booking_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
-
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final ScrollController _scrollController = ScrollController();
-  final GlobalKey _servicesKey = GlobalKey();
-  final GlobalKey _galleryKey = GlobalKey();
-  final GlobalKey _contactKey = GlobalKey();
+  final _scroll = ScrollController();
+  final _services = GlobalKey();
+  final _offers = GlobalKey();
+  final _gallery = GlobalKey();
+  final _contact = GlobalKey();
+  bool _showAll = false;
+  static const _gold = AppColors.gold;
+  static const _line = Color(0x44D2AD6D);
+  static const _hero = 'assets/images/backgrounds/barbershop_hero.png';
 
   @override
   void dispose() {
-    _scrollController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  void _scrollToTop() {
-    _scrollController.animateTo(
-      0,
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.easeOut,
-    );
-  }
-
-  void _scrollToKey(GlobalKey key) {
-    final context = key.currentContext;
-    if (context == null) {
-      return;
+  void _top() {
+    if (_scroll.hasClients) {
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
     }
-    Scrollable.ensureVisible(
-      context,
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.easeOut,
-      alignment: 0.08,
-    );
   }
 
-  void _goBooking({String? service, String? style}) {
-    Navigator.pushNamed(
-      context,
-      '/booking',
-      arguments: BookingScreenArguments(selectedService: service, selectedStyle: style),
-    );
-  }
-
-  int _galleryCrossAxisCount(double width) {
-    if (width >= 1300) {
-      return 4;
+  void _jump(GlobalKey key) {
+    final target = key.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 450), curve: Curves.easeOut, alignment: 0.03);
     }
-    if (width >= 900) {
-      return 3;
-    }
-    if (width >= 600) {
-      return 2;
-    }
-    return 1;
   }
 
-  void _openHaircutDialog(HaircutStyle style) {
-    showDialog<void>(
-      context: context,
-      builder: (context) {
-        return Dialog(
-          backgroundColor: AppColors.section,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 700),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    height: 200,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: AppColors.card,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0x33D2AD6D)),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.photo_library_outlined, size: 40, color: AppColors.textSecondary),
-                        SizedBox(height: 10),
-                        Text('Nouvelle image a importer', style: TextStyle(color: AppColors.textSecondary)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(style.name, style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 8),
-                  Text(style.description),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _goBooking(style: style.name);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.gold,
-                      foregroundColor: Colors.black,
-                    ),
-                    child: const Text('Reserver cette coupe'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
+  void _book({String? service, String? style}) {
+    Navigator.pushNamed(context, '/booking', arguments: BookingScreenArguments(selectedService: service, selectedStyle: style));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
-        children: [
-          CustomNavbar(
-            onAccueil: _scrollToTop,
-            onServices: () => _scrollToKey(_servicesKey),
-            onGalerie: () => _scrollToKey(_galleryKey),
-            onContact: () => _scrollToKey(_contactKey),
-            onBooking: _goBooking,
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  HeroSection(
-                    onPrimaryAction: _goBooking,
-                    onSecondaryAction: () => _scrollToKey(_servicesKey),
-                  ),
-                  _sectionContainer(
-                    child: const SectionTitle(
-                      title: 'Votre style, notre precision',
-                      subtitle:
-                          'Chez FB Barbershop, chaque coupe est realisee avec soin, precision et attention aux details. '
-                          'Que vous recherchiez un degrade moderne, une coupe classique, un contour precis ou un service de barbe, '
-                          'notre objectif est de vous offrir un resultat propre, elegant et adapte a votre style.',
-                    ),
-                  ),
-                  _sectionContainer(
-                    child: Wrap(
-                      spacing: 14,
-                      runSpacing: 14,
-                      children: const [
-                        _Advantage(icon: Icons.auto_awesome, label: 'Coupes modernes'),
-                        _Advantage(icon: Icons.people, label: 'Service personnalise'),
-                        _Advantage(icon: Icons.verified, label: 'Finition professionnelle'),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    key: _servicesKey,
-                    child: _sectionContainer(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SectionTitle(title: 'Services et tarifs'),
-                          const SizedBox(height: 20),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final width = constraints.maxWidth;
-                              int columns = 1;
-                              if (width >= 1180) {
-                                columns = 3;
-                              } else if (width >= 760) {
-                                columns = 2;
-                              }
-                              final cardWidth = (width - ((columns - 1) * 14)) / columns;
+  Widget _photo(String path, {BoxFit fit = BoxFit.cover, Alignment alignment = Alignment.center}) =>
+    Image.asset(path, fit: fit, alignment: alignment, width: double.infinity, height: double.infinity,
+      errorBuilder: (_, __, ___) => const ColoredBox(color: AppColors.section, child: Center(child: Icon(Icons.content_cut, color: _gold, size: 42))));
 
-                              return Wrap(
-                                spacing: 14,
-                                runSpacing: 14,
-                                children: servicesData
-                                    .map(
-                                      (service) => SizedBox(
-                                        width: cardWidth,
-                                        height: 270,
-                                        child: ServiceCard(
-                                          service: service,
-                                          onSelect: () => _goBooking(service: service.name),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Container(
-                    key: _galleryKey,
-                    child: _sectionContainer(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SectionTitle(title: 'Galerie des coupes'),
-                          const SizedBox(height: 20),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final columns = _galleryCrossAxisCount(constraints.maxWidth);
-                              return GridView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: haircutData.length,
-                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: columns,
-                                  mainAxisSpacing: 14,
-                                  crossAxisSpacing: 14,
-                                  childAspectRatio: 0.76,
-                                ),
-                                itemBuilder: (context, index) {
-                                  final style = haircutData[index];
-                                  return HaircutCard(
-                                    style: style,
-                                    onOpen: () => _openHaircutDialog(style),
-                                    onChoose: () => _goBooking(style: style.name),
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  _sectionContainer(
-                    child: Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: AppColors.section,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0x33D2AD6D)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Pret pour votre prochaine coupe ?',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Choisissez votre service, votre date et votre heure. '
-                            'Votre demande sera ensuite confirmee par FB Barbershop.',
-                          ),
-                          const SizedBox(height: 14),
-                          ElevatedButton(
-                            onPressed: _goBooking,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.gold,
-                              foregroundColor: Colors.black,
-                            ),
-                            child: const Text('Prendre rendez-vous'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Container(
-                    key: _contactKey,
-                    child: CustomFooter(
-                      onAccueil: _scrollToTop,
-                      onServices: () => _scrollToKey(_servicesKey),
-                      onGalerie: () => _scrollToKey(_galleryKey),
-                      onBooking: _goBooking,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _cta(String label, VoidCallback action, {bool outline = false}) {
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(7));
+    final child = Row(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.calendar_month_outlined, size: 19),
+      const SizedBox(width: 9),
+      Flexible(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
+      const SizedBox(width: 8),
+      const Icon(Icons.arrow_forward, size: 16),
+    ]);
+    return outline
+      ? OutlinedButton(onPressed: action, style: OutlinedButton.styleFrom(foregroundColor: _gold, side: const BorderSide(color: _gold), shape: shape, padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16)), child: child)
+      : ElevatedButton(onPressed: action, style: ElevatedButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black, shape: shape, padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16)), child: child);
   }
 
-  Widget _sectionContainer({required Widget child}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1180),
-          child: child,
-        ),
-      ),
-    );
-  }
-}
+  Widget _heading(String eyebrow, String title, String description) => Column(
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Text(eyebrow, textAlign: TextAlign.center, style: const TextStyle(color: _gold, fontSize: 12, letterSpacing: 3, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 10),
+      Text(title, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Georgia', fontSize: 34, height: 1.1, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 10),
+      Text(description, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary, height: 1.5)),
+      const SizedBox(height: 25),
+    ],
+  );
 
-class _Advantage extends StatelessWidget {
-  const _Advantage({required this.icon, required this.label});
+  Widget _section(Widget child, {Key? key}) => Padding(
+    key: key, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 36),
+    child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1160), child: SizedBox(width: double.infinity, child: child))),
+  );
 
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _nav(bool mobile) {
+    final links = <String, VoidCallback>{
+      'Accueil': _top, 'Services': () => _jump(_services), 'Promotions': () => _jump(_offers),
+      'Galerie': () => _jump(_gallery), 'Contact': () => _jump(_contact),
+    };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.section,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0x33D2AD6D)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: AppColors.gold),
-          const SizedBox(width: 8),
-          Text(label),
+      padding: EdgeInsets.symmetric(horizontal: mobile ? 14 : 30, vertical: 12),
+      decoration: const BoxDecoration(color: Color(0xFF101010), border: Border(bottom: BorderSide(color: _line))),
+      child: Row(children: [
+        InkWell(onTap: _top, child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.content_cut, color: _gold, size: 29), const SizedBox(width: 10),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('FB BARBERSHOP', style: TextStyle(fontFamily: 'Georgia', fontSize: mobile ? 15 : 20, fontWeight: FontWeight.w700)),
+            const Text('COIFFURE  •  BARBE  •  STYLE', style: TextStyle(color: _gold, letterSpacing: 1.2, fontSize: 9)),
+          ]),
+        ])),
+        const Spacer(),
+        if (mobile)
+          PopupMenuButton<String>(tooltip: 'Menu', color: AppColors.section, onSelected: (value) => links[value]?.call(),
+            itemBuilder: (_) => links.keys.map((label) => PopupMenuItem(value: label, child: Text(label))).toList(), icon: const Icon(Icons.menu))
+        else ...[
+          for (final link in links.entries) TextButton(onPressed: link.value, child: Text(link.key, style: const TextStyle(color: AppColors.textPrimary))),
+          const SizedBox(width: 16), _cta('Réserver', _book, outline: true),
         ],
-      ),
+      ]),
+    );
+  }
+
+  Widget _banner(bool mobile) => Stack(children: [
+    Positioned.fill(child: _photo(_hero, alignment: Alignment.centerRight)),
+    Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+      begin: mobile ? Alignment.bottomCenter : Alignment.centerLeft,
+      end: mobile ? Alignment.topCenter : Alignment.centerRight,
+      colors: const [Color(0xF5090909), Color(0xD0090909), Color(0x40090909)],
+      stops: const [0, .46, 1],
+    )))),
+    Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1200), child: Padding(
+      padding: EdgeInsets.fromLTRB(mobile ? 22 : 38, mobile ? 145 : 90, mobile ? 22 : 38, mobile ? 30 : 90),
+      child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 610), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          const Text('FB BARBERSHOP  /  VOTRE BARBIER', style: TextStyle(color: _gold, fontWeight: FontWeight.w700, letterSpacing: 2, fontSize: 12)),
+          const SizedBox(height: 20),
+          Text.rich(TextSpan(children: const [TextSpan(text: 'Votre style.\n'), TextSpan(text: 'Notre précision.', style: TextStyle(color: _gold))]),
+            style: TextStyle(fontFamily: 'Georgia', fontSize: mobile ? 42 : 70, fontWeight: FontWeight.w800, height: 1.04)),
+          const SizedBox(height: 20),
+          const Text('Coupes modernes, barbes soignées et finitions personnalisées. Prenez un moment pour vous.', style: TextStyle(color: Color(0xFFE8E2D8), fontSize: 17, height: 1.5)),
+          const SizedBox(height: 24),
+          Wrap(spacing: 12, runSpacing: 10, children: [
+            _cta('Prendre rendez-vous', _book),
+            OutlinedButton(onPressed: () => _jump(_services), style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: _line), padding: const EdgeInsets.all(16)), child: const Text('Voir les tarifs')),
+          ]),
+          const SizedBox(height: 24),
+          const Text('STYLE   •   PRÉCISION   •   CONFIANCE', style: TextStyle(color: _gold, fontSize: 11, letterSpacing: 1.5)),
+        ],
+      ))),
+    ))),
+  ]);
+
+  Widget _promotion() => _section(
+    Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF2B2114), Color(0xFF11100E)]),
+        border: Border.all(color: _gold), borderRadius: BorderRadius.circular(13)),
+      child: LayoutBuilder(builder: (_, constraints) {
+        final copy = Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+          Text('OFFRE DE BIENVENUE', style: TextStyle(color: _gold, letterSpacing: 2, fontSize: 12, fontWeight: FontWeight.bold)),
+          SizedBox(height: 6),
+          Text('20 % DE RABAIS', style: TextStyle(color: _gold, fontSize: 35, fontWeight: FontWeight.w900)),
+          Text('Sur votre première coupe de cheveux.', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          SizedBox(height: 8),
+          Text('Mentionnez BIENVENUE20 dans votre demande ou au salon. Offre réservée aux nouveaux clients, validée par le coiffeur.', style: TextStyle(color: AppColors.textSecondary, height: 1.4)),
+        ]);
+        final action = _cta('Profiter de l’offre', () => _book(service: servicesData.first.name));
+        return constraints.maxWidth < 640
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [copy, const SizedBox(height: 18), action])
+          : Row(children: [Expanded(child: copy), const SizedBox(width: 20), action]);
+      }),
+    ), key: _offers,
+  );
+
+  Widget _benefits() => _section(Wrap(alignment: WrapAlignment.center, spacing: 26, runSpacing: 16, children: [
+    for (final item in const [(Icons.calendar_month_outlined, 'Réservation en ligne'), (Icons.content_cut, 'Coupes sur mesure'), (Icons.verified_outlined, 'Finition soignée')])
+      Row(mainAxisSize: MainAxisSize.min, children: [Icon(item.$1, color: _gold, size: 24), const SizedBox(width: 10), Text(item.$2, style: const TextStyle(fontWeight: FontWeight.w600))]),
+  ]));
+
+  Widget _serviceList() => _section(Column(children: [
+    _heading('LE SAVOIR-FAIRE', 'Nos services et tarifs', 'Choisissez votre prestation et envoyez votre demande de rendez-vous.'),
+    LayoutBuilder(builder: (_, c) {
+      final cols = c.maxWidth >= 900 ? 3 : c.maxWidth >= 570 ? 2 : 1;
+      final w = (c.maxWidth - 16 * (cols - 1)) / cols;
+      return Wrap(spacing: 16, runSpacing: 16, children: [
+        for (var i = 0; i < servicesData.length; i++)
+          SizedBox(width: w, child: Card(clipBehavior: Clip.antiAlias, margin: EdgeInsets.zero, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (i < 3) SizedBox(height: 155, width: double.infinity, child: _photo(haircutData[[1, 11, 5][i]].imagePath)),
+            Padding(padding: const EdgeInsets.all(17), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [Icon(servicesData[i].icon, color: _gold, size: 23), const SizedBox(width: 8), Expanded(child: Text(servicesData[i].name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)))]),
+              const SizedBox(height: 8), Text(servicesData[i].description, style: const TextStyle(color: AppColors.textSecondary, height: 1.4)),
+              const SizedBox(height: 12),
+              Row(children: [Text(servicesData[i].price, style: const TextStyle(color: _gold, fontSize: 22, fontWeight: FontWeight.w800)), const Spacer(),
+                TextButton(onPressed: () => _book(service: servicesData[i].name), child: const Text('Réserver →'))]),
+            ])),
+          ]))),
+      ]);
+    }),
+  ]), key: _services);
+
+  void _openStyle(HaircutStyle style) {
+    showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      backgroundColor: AppColors.section, title: Text(style.name),
+      content: SingleChildScrollView(child: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(height: 230, child: _photo(style.imagePath, fit: BoxFit.contain)),
+        const SizedBox(height: 12), Text(style.description),
+      ]))),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Fermer')),
+        TextButton(onPressed: () { Navigator.pop(dialogContext); _book(style: style.name); }, child: const Text('Choisir ce style'))],
+    ));
+  }
+
+  Widget _galleryList() => _section(Column(children: [
+    _heading('INSPIRATION', 'Trouvez votre prochaine coupe', 'Une sélection de styles pour préparer votre rendez-vous.'),
+    LayoutBuilder(builder: (_, c) {
+      final cols = c.maxWidth >= 1000 ? 4 : c.maxWidth >= 550 ? 3 : 2;
+      final w = (c.maxWidth - 12 * (cols - 1)) / cols;
+      return Wrap(spacing: 12, runSpacing: 12, children: [
+        for (final style in (_showAll ? haircutData : haircutData.take(6)))
+          SizedBox(width: w, child: Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias, child: InkWell(onTap: () => _openStyle(style), child: Column(children: [
+            SizedBox(height: w * .86, width: double.infinity, child: _photo(style.imagePath)),
+            Padding(padding: const EdgeInsets.all(10), child: Column(children: [
+              Text(style.name, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
+              TextButton(onPressed: () => _book(style: style.name), child: const Text('Choisir')),
+            ])),
+          ])))),
+      ]);
+    }),
+    const SizedBox(height: 18),
+    OutlinedButton(onPressed: () => setState(() => _showAll = !_showAll), child: Text(_showAll ? 'Voir moins' : 'Voir tous les styles')),
+  ]), key: _gallery);
+
+  Widget _finalCta() => _section(Container(
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 36),
+    decoration: BoxDecoration(color: const Color(0xFF1A1611), border: Border.all(color: _line), borderRadius: BorderRadius.circular(14)),
+    child: Column(children: [
+      _heading('À VOTRE TOUR', 'Prêt pour un nouveau look ?', 'Choisissez votre service, votre date et votre heure. Le salon vous confirmera votre demande.'),
+      _cta('Réserver maintenant', _book),
+      const SizedBox(height: 14), Text(AppConstants.phoneNumber, style: const TextStyle(color: _gold, fontWeight: FontWeight.w600)),
+    ]),
+  ));
+
+  @override
+  Widget build(BuildContext context) {
+    final mobile = MediaQuery.sizeOf(context).width < 860;
+    return Scaffold(
+      body: SafeArea(child: Column(children: [
+        _nav(mobile),
+        Expanded(child: SingleChildScrollView(controller: _scroll, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _banner(mobile), _promotion(), _benefits(), _serviceList(), _galleryList(), _finalCta(),
+          KeyedSubtree(key: _contact, child: CustomFooter(onAccueil: _top, onServices: () => _jump(_services), onGalerie: () => _jump(_gallery), onBooking: _book)),
+        ]))),
+      ])),
+      bottomNavigationBar: mobile ? SafeArea(child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: const BoxDecoration(color: AppColors.background, border: Border(top: BorderSide(color: _line))),
+        child: _cta('Prendre rendez-vous', _book),
+      )) : null,
     );
   }
 }
