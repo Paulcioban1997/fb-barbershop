@@ -22,7 +22,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showAll = false;
   static const _gold = AppColors.gold;
   static const _line = Color(0x44D2AD6D);
-  static const _hero = 'assets/images/gallery/haircut_12.png';
 
   @override
   void dispose() {
@@ -110,60 +109,61 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _banner(bool mobile) {
-    // The old hero asset is a collage with lettering. Use a single
-    // existing haircut photo instead, and keep copy outside the image.
-    final photo = ClipRect(
-      child: Stack(fit: StackFit.expand, children: [
-        _photo(_hero, alignment: Alignment.center),
-        const DecoratedBox(decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0x00090909), Color(0x40090909), Color(0xE6090909)],
-            stops: [0, .65, 1]),
-        )),
-      ]),
-    );
-    final copy = Padding(
-      padding: EdgeInsets.fromLTRB(mobile ? 22 : 42, mobile ? 24 : 50, mobile ? 22 : 35, mobile ? 30 : 50),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('FB BARBERSHOP  /  VOTRE BARBIER', style: TextStyle(color: _gold, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontSize: 11)),
-          const SizedBox(height: 14),
-          LayoutBuilder(builder: (_, c) => Text.rich(
-            const TextSpan(children: [TextSpan(text: 'Votre style.\n'), TextSpan(text: 'Notre précision.', style: TextStyle(color: _gold))]),
-            style: TextStyle(fontFamily: 'Georgia', fontSize: mobile ? (c.maxWidth < 320 ? 32 : 38) : (c.maxWidth < 450 ? 48 : 62), fontWeight: FontWeight.w800, height: 1.08),
-          )),
-          const SizedBox(height: 14),
-          const Text('Coupes modernes, barbes soignées et finitions personnalisées. Prenez un moment pour vous.',
-            style: TextStyle(color: Color(0xFFE8E2D8), fontSize: 16, height: 1.5)),
-          const SizedBox(height: 20),
-          Wrap(spacing: 12, runSpacing: 10, children: [
-            _cta('Prendre rendez-vous', _book),
-            OutlinedButton(onPressed: () => _jump(_services),
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: _line), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
-              child: const Text('Voir les tarifs')),
-          ]),
-          const SizedBox(height: 18),
-          const Text('STYLE   •   PRÉCISION   •   CONFIANCE', style: TextStyle(color: _gold, fontSize: 10, letterSpacing: 1.1)),
-        ],
+  Widget _banner(bool mobile) => Container(
+    width: double.infinity,
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF211A12), Color(0xFF101010), Color(0xFF090909)],
+        stops: [0, .55, 1],
       ),
-    );
-    return ColoredBox(
-      color: const Color(0xFF101010),
-      child: mobile
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            LayoutBuilder(builder: (_, c) => SizedBox(height: (c.maxWidth * .64).clamp(170.0, 290.0).toDouble(), child: photo)),
-            copy,
-          ])
-        : Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1240),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Expanded(flex: 11, child: copy),
-              Expanded(flex: 10, child: SizedBox(height: 460, child: photo)),
-            ]))),
-    );
-  }
+      border: Border(bottom: BorderSide(color: _line)),
+    ),
+    child: Center(child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 900),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: mobile ? 22 : 48, vertical: mobile ? 34 : 68),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const Icon(Icons.content_cut, size: 36, color: _gold),
+            const SizedBox(height: 14),
+            const Text('FB BARBERSHOP  /  VOTRE BARBIER', textAlign: TextAlign.center,
+              style: TextStyle(color: _gold, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontSize: 11)),
+            const SizedBox(height: 14),
+            LayoutBuilder(builder: (_, c) => Text.rich(
+              const TextSpan(children: [
+                TextSpan(text: 'Votre style.\n'),
+                TextSpan(text: 'Notre précision.', style: TextStyle(color: _gold)),
+              ]),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontFamily: 'Georgia', fontSize: mobile ? (c.maxWidth < 320 ? 31 : 39) : 62,
+                fontWeight: FontWeight.w800, height: 1.08),
+            )),
+            const SizedBox(height: 16),
+            const ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 580),
+              child: Text('Coupes modernes, barbes soignées et finitions personnalisées. Prenez un moment pour vous.',
+                textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFE8E2D8), fontSize: 16, height: 1.5)),
+            ),
+            const SizedBox(height: 24),
+            Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 10, children: [
+              _cta('Prendre rendez-vous', _book),
+              OutlinedButton(onPressed: () => _jump(_services),
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+                  side: const BorderSide(color: _line), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
+                child: const Text('Voir les tarifs')),
+            ]),
+            const SizedBox(height: 22),
+            const Text('STYLE   •   PRÉCISION   •   CONFIANCE', textAlign: TextAlign.center,
+              style: TextStyle(color: _gold, fontSize: 10, letterSpacing: 1.1)),
+          ],
+        ),
+      ),
+    )),
+  );
 
   Widget _promotion() => _section(
     Container(
