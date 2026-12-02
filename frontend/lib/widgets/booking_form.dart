@@ -54,6 +54,7 @@ class _BookingFormState extends State<BookingForm> {
   bool _isSubmitting = false;
   bool _isRefreshingHours = false;
   bool _availabilityLoaded = false;
+  int _availabilityGeneration = 0;
   Set<String> _unavailableHours = <String>{};
 
   List<String> get _serviceOptions => servicesData.map((item) => item.name).toList();
@@ -109,6 +110,8 @@ class _BookingFormState extends State<BookingForm> {
     }
 
     final selectedDate = _formatDate(_selectedDate!);
+    final request = ++_availabilityGeneration;
+    bool current() => mounted && request == _availabilityGeneration;
     setState(() {
       _isRefreshingHours = true;
       _availabilityLoaded = false;
@@ -116,17 +119,17 @@ class _BookingFormState extends State<BookingForm> {
     });
     try {
       final blocked = await _apiService.getUnavailableHours(selectedDate);
-      if (!mounted || _selectedDate == null || _formatDate(_selectedDate!) != selectedDate) return;
+      if (!current()) return;
       setState(() {
         _unavailableHours = blocked;
         _availabilityLoaded = true;
       });
     } on AppointmentApiException catch (error) {
-      if (mounted && _selectedDate != null && _formatDate(_selectedDate!) == selectedDate) {
+      if (current()) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
       }
     } finally {
-      if (mounted && _selectedDate != null && _formatDate(_selectedDate!) == selectedDate) {
+      if (current()) {
         setState(() => _isRefreshingHours = false);
       }
     }

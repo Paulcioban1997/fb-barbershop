@@ -17,6 +17,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   bool _loading = false;
   String? _adminKey;
+  int _sessionGeneration = 0;
+  int _loadGeneration = 0;
   final _keyController = TextEditingController();
   String _filter = 'all';
   List<Appointment> _appointments = const [];
@@ -29,11 +31,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _loadAppointments() async {
     final key = _adminKey ?? _keyController.text.trim();
-    if (key.isEmpty) return;
+    if (key.isEmpty || !mounted) return;
+    final session = _sessionGeneration;
+    final request = ++_loadGeneration;
+    bool current() => mounted && session == _sessionGeneration && request == _loadGeneration;
     setState(() => _loading = true);
     try {
       final result = await _apiService.getAppointments(adminKey: key);
-      if (!mounted) {
+      if (!current()) {
         return;
       }
       setState(() {
@@ -42,23 +47,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _appointments = result;
       });
     } on AppointmentApiException catch (error) {
-      if (!mounted) {
+      if (!current()) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
-      if (mounted) {
+      if (current()) {
         setState(() => _loading = false);
       }
     }
   }
 
   Future<void> _updateStatus(int id, String status) async {
+    final key = _adminKey;
+    if (key == null) return;
+    final session = _sessionGeneration;
     try {
-      await _apiService.updateAppointmentStatus(id, status, adminKey: _adminKey!);
-      await _loadAppointments();
+      await _apiService.updateAppointmentStatus(id, status, adminKey: key);
+      if (mounted && session == _sessionGeneration) await _loadAppointments();
     } on AppointmentApiException catch (error) {
-      if (!mounted) {
+      if (!mounted || session != _sessionGeneration) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
@@ -66,6 +74,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _deleteAppointment(int id) async {
+    final key = _adminKey;
+    if (key == null) return;
+    final session = _sessionGeneration;
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -78,15 +89,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
 
-    if (shouldDelete != true || !mounted || _adminKey == null) {
+    if (shouldDelete != true || !mounted || session != _sessionGeneration) {
       return;
     }
 
     try {
-      await _apiService.deleteAppointment(id, adminKey: _adminKey!);
-      await _loadAppointments();
+      await _apiService.deleteAppointment(id, adminKey: key);
+      if (mounted && session == _sessionGeneration) await _loadAppointments();
     } on AppointmentApiException catch (error) {
-      if (!mounted) {
+      if (!mounted || session != _sessionGeneration) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
@@ -119,7 +130,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         title: const Text('Gestion des rendez-vous'),
         actions: [
           IconButton(onPressed: _loading ? null : _loadAppointments, icon: const Icon(Icons.refresh)),
-          IconButton(tooltip: 'Déconnexion', onPressed: () => setState(() { _adminKey = null; _appointments = const []; _keyController.clear(); }), icon: const Icon(Icons.logout)),
+          IconButton(tooltip: 'Déconnexion', onPressed: () => setState(() { _sessionGeneration++; _loadGeneration++; _loading = false; _adminKey = null; _appointments = const []; _keyController.clear(); }), icon: const Icon(Icons.logout)),
         ],
       ),
       body: Padding(
