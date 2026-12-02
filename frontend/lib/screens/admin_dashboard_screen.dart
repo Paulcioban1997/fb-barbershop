@@ -15,44 +15,58 @@ class AdminDashboardScreen extends StatefulWidget {
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final AppointmentApiService _apiService = const AppointmentApiService();
 
-  bool _loading = true;
+  bool _loading = false;
+  String? _adminKey;
+  int _sessionGeneration = 0;
+  int _loadGeneration = 0;
+  final _keyController = TextEditingController();
   String _filter = 'all';
   List<Appointment> _appointments = const [];
 
   @override
-  void initState() {
-    super.initState();
-    _loadAppointments();
+  void dispose() {
+    _keyController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadAppointments() async {
+    final key = _adminKey ?? _keyController.text.trim();
+    if (key.isEmpty || !mounted) return;
+    final session = _sessionGeneration;
+    final request = ++_loadGeneration;
+    bool current() => mounted && session == _sessionGeneration && request == _loadGeneration;
     setState(() => _loading = true);
     try {
-      final result = await _apiService.getAppointments();
-      if (!mounted) {
+      final result = await _apiService.getAppointments(adminKey: key);
+      if (!current()) {
         return;
       }
       setState(() {
+        _adminKey = key;
+        _keyController.clear();
         _appointments = result;
       });
     } on AppointmentApiException catch (error) {
-      if (!mounted) {
+      if (!current()) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
-      if (mounted) {
+      if (current()) {
         setState(() => _loading = false);
       }
     }
   }
 
   Future<void> _updateStatus(int id, String status) async {
+    final key = _adminKey;
+    if (key == null) return;
+    final session = _sessionGeneration;
     try {
-      await _apiService.updateAppointmentStatus(id, status);
-      await _loadAppointments();
+      await _apiService.updateAppointmentStatus(id, status, adminKey: key);
+      if (mounted && session == _sessionGeneration) await _loadAppointments();
     } on AppointmentApiException catch (error) {
-      if (!mounted) {
+      if (!mounted || session != _sessionGeneration) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
@@ -60,6 +74,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _deleteAppointment(int id) async {
+    final key = _adminKey;
+    if (key == null) return;
+    final session = _sessionGeneration;
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -72,15 +89,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
 
-    if (shouldDelete != true) {
+    if (shouldDelete != true || !mounted || session != _sessionGeneration) {
       return;
     }
 
     try {
-      await _apiService.deleteAppointment(id);
-      await _loadAppointments();
+      await _apiService.deleteAppointment(id, adminKey: key);
+      if (mounted && session == _sessionGeneration) await _loadAppointments();
     } on AppointmentApiException catch (error) {
-      if (!mounted) {
+      if (!mounted || session != _sessionGeneration) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
@@ -100,12 +117,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_adminKey == null) {
+      return Scaffold(appBar: AppBar(title: const Text('Accès du salon')), body: Center(child: SingleChildScrollView(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Espace réservé au coiffeur'), const SizedBox(height: 16),
+        TextField(controller: _keyController, obscureText: true, decoration: const InputDecoration(labelText: 'Clé administrateur'), onSubmitted: (_) { if (!_loading) _loadAppointments(); }),
+        const SizedBox(height: 16), ElevatedButton(onPressed: _loading ? null : _loadAppointments, child: Text(_loading ? 'Connexion…' : 'Se connecter')),
+      ]))))));
+    }
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.section,
         title: const Text('Gestion des rendez-vous'),
         actions: [
-          IconButton(onPressed: _loadAppointments, icon: const Icon(Icons.refresh)),
+          IconButton(onPressed: _loading ? null : _loadAppointments, icon: const Icon(Icons.refresh)),
+          IconButton(tooltip: 'Déconnexion', onPressed: () => setState(() { _sessionGeneration++; _loadGeneration++; _loading = false; _adminKey = null; _appointments = const []; _keyController.clear(); }), icon: const Icon(Icons.logout)),
         ],
       ),
       body: Padding(

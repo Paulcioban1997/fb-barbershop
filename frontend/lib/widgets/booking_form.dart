@@ -53,6 +53,8 @@ class _BookingFormState extends State<BookingForm> {
   bool _acceptedRule = false;
   bool _isSubmitting = false;
   bool _isRefreshingHours = false;
+  bool _availabilityLoaded = false;
+  int _availabilityGeneration = 0;
   Set<String> _unavailableHours = <String>{};
 
   List<String> get _serviceOptions => servicesData.map((item) => item.name).toList();
@@ -81,13 +83,16 @@ class _BookingFormState extends State<BookingForm> {
       context: context,
       initialDate: _selectedDate ?? now,
       firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: DateTime(now.year + 1),
+      lastDate: DateTime(now.year + 1, now.month, now.day),
     );
 
+    if (!mounted) return;
     if (pickedDate != null) {
       setState(() {
         _selectedDate = pickedDate;
         _selectedTime = null;
+        _availabilityLoaded = false;
+        _unavailableHours = <String>{};
       });
       await _refreshAvailabilities();
     }
@@ -104,34 +109,27 @@ class _BookingFormState extends State<BookingForm> {
       return;
     }
 
-    setState(() => _isRefreshingHours = true);
-
+    final selectedDate = _formatDate(_selectedDate!);
+    final request = ++_availabilityGeneration;
+    bool current() => mounted && request == _availabilityGeneration;
+    setState(() {
+      _isRefreshingHours = true;
+      _availabilityLoaded = false;
+      _selectedTime = null;
+    });
     try {
-      final allAppointments = await _apiService.getAppointments();
-      final selectedDate = _formatDate(_selectedDate!);
-      final blocked = allAppointments
-          .where(
-            (item) =>
-                item.appointmentDate == selectedDate &&
-                (item.status == 'pending' || item.status == 'accepted'),
-          )
-          .map((item) => item.appointmentTime)
-          .toSet();
-
-      if (!mounted) {
-        return;
-      }
-
+      final blocked = await _apiService.getUnavailableHours(selectedDate);
+      if (!current()) return;
       setState(() {
         _unavailableHours = blocked;
+        _availabilityLoaded = true;
       });
     } on AppointmentApiException catch (error) {
-      if (!mounted) {
-        return;
+      if (current()) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
       }
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
-      if (mounted) {
+      if (current()) {
         setState(() => _isRefreshingHours = false);
       }
     }
@@ -154,7 +152,7 @@ class _BookingFormState extends State<BookingForm> {
       return;
     }
 
-    if (_selectedTime == null) {
+    if (!_availabilityLoaded || _selectedTime == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choisissez une heure.')));
       return;
     }
@@ -256,6 +254,7 @@ class _BookingFormState extends State<BookingForm> {
           ),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             value: _selectedService,
             decoration: const InputDecoration(labelText: 'Service'),
             items: _serviceOptions
@@ -271,6 +270,7 @@ class _BookingFormState extends State<BookingForm> {
           ),
           const SizedBox(height: 14),
           DropdownButtonFormField<String?>(
+            isExpanded: true,
             value: _selectedStyle,
             decoration: const InputDecoration(labelText: 'Style de coupe (facultatif)'),
             items: [
@@ -314,7 +314,7 @@ class _BookingFormState extends State<BookingForm> {
               TextButton.icon(
                 onPressed: _isRefreshingHours ? null : _refreshAvailabilities,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Actualiser les disponibilites'),
+                label: const Text('Actualiser'),
               ),
             ],
           ),
@@ -330,7 +330,7 @@ class _BookingFormState extends State<BookingForm> {
                 return ChoiceChip(
                   label: Text(hour),
                   selected: _selectedTime == hour,
-                  onSelected: blocked
+                  onSelected: blocked || !_availabilityLoaded || _isRefreshingHours
                       ? null
                       : (selected) {
                           setState(() {

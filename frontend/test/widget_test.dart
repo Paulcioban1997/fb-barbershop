@@ -14,7 +14,7 @@ void main() {
     await tester.pumpWidget(const FBBarbershopApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('FB Barbershop'), findsWidgets);
+    expect(find.text('FB BARBERSHOP'), findsWidgets);
     expect(find.text('Prendre rendez-vous'), findsWidgets);
   });
 }
