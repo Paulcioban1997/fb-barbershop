@@ -143,9 +143,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 fontWeight: FontWeight.w800, height: 1.08),
             )),
             const SizedBox(height: 16),
-            const ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 580),
-              child: Text('Coupes modernes, barbes soignées et finitions personnalisées. Prenez un moment pour vous.',
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 580),
+              child: const Text('Coupes modernes, barbes soignées et finitions personnalisées. Prenez un moment pour vous.',
                 textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFE8E2D8), fontSize: 16, height: 1.5)),
             ),
             const SizedBox(height: 24),
