@@ -27,7 +27,7 @@ jobs:
         working-directory: backend
 
       - name: Run pytest
-        run: pytest test_api.py
+        run: python -m pytest test_api.py
         working-directory: backend
 
   flutter-web-build:
@@ -45,6 +45,10 @@ jobs:
 
       - name: Flutter pub get
         run: flutter pub get
+        working-directory: frontend
+
+      - name: Flutter widget tests
+        run: flutter test
         working-directory: frontend
 
       - name: Build Flutter web

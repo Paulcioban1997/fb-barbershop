@@ -1,3 +1,4 @@
+from html import escape
 import hashlib
 import hmac
 import os
@@ -22,13 +23,18 @@ def _smtp_settings() -> dict[str, str | int]:
 
 
 def _build_token(appointment_id: int, decision: str) -> str:
-    secret = os.getenv("APPOINTMENT_ACTION_SECRET", "change-me-in-production")
+    secret = os.getenv("APPOINTMENT_ACTION_SECRET", "")
+    if len(secret) < 24 or secret == "change-me-in-production":
+        raise ValueError("Appointment action secret not configured")
     payload = f"{appointment_id}:{decision}".encode("utf-8")
     return hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
 
 
 def verify_action_token(appointment_id: int, decision: str, token: str) -> bool:
-    expected_token = _build_token(appointment_id, decision)
+    try:
+        expected_token = _build_token(appointment_id, decision)
+    except ValueError:
+        return False
     return hmac.compare_digest(expected_token, token)
 
 
@@ -57,7 +63,7 @@ def _send_email(to_email: str, subject: str, text_body: str, html_body: str) -> 
     message.attach(MIMEText(html_body, "html", "utf-8"))
 
     try:
-        with smtplib.SMTP(str(host), int(settings["port"])) as server:
+        with smtplib.SMTP(str(host), int(settings["port"]), timeout=15) as server:
             server.starttls()
             username = str(settings["username"]) if settings["username"] else ""
             password = str(settings["password"]) if settings["password"] else ""
@@ -83,8 +89,11 @@ def send_appointment_email(
     if not barber_email:
         return False
 
-    accept_link = decision_link(appointment_id, "accepted")
-    refuse_link = decision_link(appointment_id, "refused")
+    try:
+        accept_link = decision_link(appointment_id, "accepted")
+        refuse_link = decision_link(appointment_id, "refused")
+    except ValueError:
+        return False
 
     subject = f"Nouvelle demande de rendez-vous - {client_name}"
     text_body = (
@@ -103,15 +112,15 @@ def send_appointment_email(
     <html>
       <body style=\"font-family: Arial, sans-serif;\">
         <h2>Nouvelle demande de rendez-vous</h2>
-        <p><strong>Client:</strong> {client_name}</p>
-        <p><strong>Courriel:</strong> {client_email}</p>
-        <p><strong>Telephone:</strong> {client_phone}</p>
-        <p><strong>Service:</strong> {service}</p>
-        <p><strong>Date:</strong> {appointment_date}</p>
-        <p><strong>Heure:</strong> {appointment_time}</p>
+        <p><strong>Client:</strong> {escape(client_name, quote=True)}</p>
+        <p><strong>Courriel:</strong> {escape(client_email, quote=True)}</p>
+        <p><strong>Telephone:</strong> {escape(client_phone, quote=True)}</p>
+        <p><strong>Service:</strong> {escape(service, quote=True)}</p>
+        <p><strong>Date:</strong> {escape(appointment_date, quote=True)}</p>
+        <p><strong>Heure:</strong> {escape(appointment_time, quote=True)}</p>
         <p>
-          <a href=\"{accept_link}\" style=\"padding:10px 16px;background:#2e7d32;color:#fff;text-decoration:none;border-radius:6px;\">Accepter</a>
-          <a href=\"{refuse_link}\" style=\"margin-left:10px;padding:10px 16px;background:#c62828;color:#fff;text-decoration:none;border-radius:6px;\">Refuser</a>
+          <a href=\"{escape(accept_link, quote=True)}\" style=\"padding:10px 16px;background:#2e7d32;color:#fff;text-decoration:none;border-radius:6px;\">Accepter</a>
+          <a href=\"{escape(refuse_link, quote=True)}\" style=\"margin-left:10px;padding:10px 16px;background:#c62828;color:#fff;text-decoration:none;border-radius:6px;\">Refuser</a>
         </p>
       </body>
     </html>
@@ -139,10 +148,10 @@ def send_client_status_email(
     html_body = f"""
     <html>
       <body style=\"font-family: Arial, sans-serif;\">
-        <p>Bonjour {client_name},</p>
+        <p>Bonjour {escape(client_name, quote=True)},</p>
         <p>
-          Votre rendez-vous pour <strong>{service}</strong><br/>
-          le <strong>{appointment_date}</strong> a <strong>{appointment_time}</strong><br/>
+          Votre rendez-vous pour <strong>{escape(service, quote=True)}</strong><br/>
+          le <strong>{escape(appointment_date, quote=True)}</strong> a <strong>{escape(appointment_time, quote=True)}</strong><br/>
           est <strong>{decision_label}</strong>.
         </p>
         <p>Merci de votre confiance.</p>

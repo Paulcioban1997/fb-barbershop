@@ -57,9 +57,25 @@ class AppointmentApiService {
     }
   }
 
-  Future<List<Appointment>> getAppointments() async {
+  Future<Set<String>> getUnavailableHours(String date) async {
     try {
-      final response = await http.get(Uri.parse('${ApiConfig.baseUrl}/appointments')).timeout(_timeout);
+      final uri = Uri.parse('${ApiConfig.baseUrl}/appointments/availability').replace(queryParameters: {'day': date});
+      final response = await http.get(uri).timeout(_timeout);
+      if (response.statusCode != 200) {
+        throw AppointmentApiException('Disponibilités indisponibles.', statusCode: response.statusCode);
+      }
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return (data['unavailable'] as List).cast<String>().toSet();
+    } on TimeoutException {
+      throw AppointmentApiException('Le serveur ne répond pas.');
+    } on http.ClientException {
+      throw AppointmentApiException('Impossible de joindre le serveur.');
+    }
+  }
+
+  Future<List<Appointment>> getAppointments({required String adminKey}) async {
+    try {
+      final response = await http.get(Uri.parse('${ApiConfig.baseUrl}/appointments'), headers: {'X-Admin-Key': adminKey}).timeout(_timeout);
       if (response.statusCode == 200) {
         final rawList = jsonDecode(response.body) as List<dynamic>;
         return rawList
@@ -82,12 +98,12 @@ class AppointmentApiService {
     }
   }
 
-  Future<Appointment> updateAppointmentStatus(int id, String status) async {
+  Future<Appointment> updateAppointmentStatus(int id, String status, {required String adminKey}) async {
     try {
       final response = await http
           .patch(
             Uri.parse('${ApiConfig.baseUrl}/appointments/$id/status'),
-            headers: {'Content-Type': 'application/json'},
+            headers: {'Content-Type': 'application/json', 'X-Admin-Key': adminKey},
             body: jsonEncode({'status': status}),
           )
           .timeout(_timeout);
@@ -111,10 +127,10 @@ class AppointmentApiService {
     }
   }
 
-  Future<void> deleteAppointment(int id) async {
+  Future<void> deleteAppointment(int id, {required String adminKey}) async {
     try {
       final response = await http
-          .delete(Uri.parse('${ApiConfig.baseUrl}/appointments/$id'))
+          .delete(Uri.parse('${ApiConfig.baseUrl}/appointments/$id'), headers: {'X-Admin-Key': adminKey})
           .timeout(_timeout);
 
       if (response.statusCode != 200) {

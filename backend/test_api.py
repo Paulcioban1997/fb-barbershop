@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from database import Base, get_db
 from main import app
 
+ADMIN_KEY = 'test-admin-key-only-for-tests-12345'
 TEST_DB_PATH = 'test_fb_barbershop.db'
 TEST_DATABASE_URL = f'sqlite:///./{TEST_DB_PATH}'
 
@@ -30,11 +31,13 @@ def build_client() -> tuple[TestClient, Engine]:
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    return TestClient(app), engine
+    os.environ['BARBER_ADMIN_KEY'] = ADMIN_KEY
+    return TestClient(app, headers={'X-Admin-Key': ADMIN_KEY}), engine
 
 
 def teardown_client(engine: Engine) -> None:
     app.dependency_overrides.clear()
+    os.environ.pop('BARBER_ADMIN_KEY', None)
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
     if os.path.exists(TEST_DB_PATH):
@@ -160,3 +163,24 @@ def test_delete_nonexistent_returns_404() -> None:
         assert response.status_code == 404
     finally:
         teardown_client(session_factory)
+
+
+def test_public_availability_and_admin_access() -> None:
+    client, engine = build_client()
+    try:
+        payload = {
+            'client_name': 'Client Test', 'client_email': 'client@example.com',
+            'client_phone': '438-555-1234', 'service': 'Coupe de cheveux',
+            'appointment_date': '2026-07-30', 'appointment_time': '14:00',
+        }
+        created = client.post('/appointments', json=payload).json()
+        public = TestClient(app)
+        assert public.get('/appointments').status_code == 401
+        assert public.get(f"/appointments/{created['id']}").status_code == 401
+        assert public.patch(f"/appointments/{created['id']}/status", json={'status': 'accepted'}).status_code == 401
+        assert public.delete(f"/appointments/{created['id']}").status_code == 401
+        response = public.get('/appointments/availability', params={'day': '2026-07-30'})
+        assert response.status_code == 200
+        assert response.json() == {'unavailable': ['14:00']}
+    finally:
+        teardown_client(engine)

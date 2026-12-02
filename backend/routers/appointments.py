@@ -1,4 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import hmac
+import os
+from datetime import date
+from html import escape
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
@@ -8,6 +13,23 @@ from models import Appointment
 from schemas import AppointmentCreate, AppointmentResponse, AppointmentStatusUpdate
 
 router = APIRouter(prefix="/appointments", tags=["Appointments"])
+
+
+def require_admin(x_admin_key: str | None = Header(default=None)) -> None:
+    expected = os.getenv("BARBER_ADMIN_KEY", "")
+    if len(expected) < 24:
+        raise HTTPException(status_code=503, detail="Accès administrateur non configuré.")
+    if not x_admin_key or not hmac.compare_digest(x_admin_key.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="Accès administrateur requis.")
+
+
+@router.get("/availability")
+def availability(day: date = Query(...), db: Session = Depends(get_db)) -> dict[str, list[str]]:
+    rows = db.query(Appointment.appointment_time).filter(
+        Appointment.appointment_date == day.isoformat(),
+        Appointment.status.in_(["pending", "accepted"]),
+    ).all()
+    return {"unavailable": sorted({row[0] for row in rows})}
 
 
 @router.post("", response_model=AppointmentResponse, status_code=status.HTTP_201_CREATED)
@@ -55,12 +77,12 @@ def create_appointment(payload: AppointmentCreate, db: Session = Depends(get_db)
     return appointment
 
 
-@router.get("", response_model=list[AppointmentResponse])
+@router.get("", response_model=list[AppointmentResponse], dependencies=[Depends(require_admin)])
 def list_appointments(db: Session = Depends(get_db)) -> list[Appointment]:
     return db.query(Appointment).order_by(Appointment.created_at.desc()).all()
 
 
-@router.get("/{appointment_id}", response_model=AppointmentResponse)
+@router.get("/{appointment_id}", response_model=AppointmentResponse, dependencies=[Depends(require_admin)])
 def get_appointment(appointment_id: int, db: Session = Depends(get_db)) -> Appointment:
     appointment = db.query(Appointment).filter(Appointment.id == appointment_id).first()
     if not appointment:
@@ -71,7 +93,7 @@ def get_appointment(appointment_id: int, db: Session = Depends(get_db)) -> Appoi
     return appointment
 
 
-@router.patch("/{appointment_id}/status", response_model=AppointmentResponse)
+@router.patch("/{appointment_id}/status", response_model=AppointmentResponse, dependencies=[Depends(require_admin)])
 def update_appointment_status(
     appointment_id: int,
     payload: AppointmentStatusUpdate,
@@ -100,7 +122,7 @@ def update_appointment_status(
     return appointment
 
 
-@router.delete("/{appointment_id}")
+@router.delete("/{appointment_id}", dependencies=[Depends(require_admin)])
 def delete_appointment(appointment_id: int, db: Session = Depends(get_db)) -> dict[str, str]:
     appointment = db.query(Appointment).filter(Appointment.id == appointment_id).first()
     if not appointment:
@@ -154,5 +176,5 @@ def decide_appointment_from_email(
     label = "accepte" if decision == "accepted" else "refuse"
     return (
         "<h2>Decision enregistree</h2>"
-        f"<p>Le rendez-vous de {appointment.client_name} a ete {label}.</p>"
+        f"<p>Le rendez-vous de {escape(appointment.client_name)} a ete {label}.</p>"
     )
